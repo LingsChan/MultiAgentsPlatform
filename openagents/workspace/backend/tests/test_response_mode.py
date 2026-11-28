@@ -38,6 +38,19 @@ def route(db, setup, content, source='human:user'):
     return _run(_handle_message_posted(event, ctx)).metadata['target_agents']
 
 
+@pytest.mark.parametrize('mode,expected', [
+    ('proactive', ['agent-master']), ('passive', ['__no_response__']),
+])
+def test_pr_link_in_configured_review_thread(db, multi_agent_workspace, monkeypatch, mode, expected):
+    from app.services.thread_collaboration import save
+    ws, ch = multi_agent_workspace['workspace'], multi_agent_workspace['channel']
+    monkeypatch.setattr(config, 'THREAD_COLLABORATION_ENABLED', True)
+    monkeypatch.setattr(config, 'AUTOMATIC_REVIEW_HANDOFF_ENABLED', True)
+    ch.response_mode = mode
+    save(db, ws.id, ch.name, 'agent-worker', '', 'agent-master', ws.creator_email)
+    assert route(db, multi_agent_workspace, 'https://github.com/team/repo/pull/19') == expected
+
+
 @pytest.mark.parametrize('content,expected', [
     ('Sam, are you still there?', ['__no_response__']),
     ('Can you ask @agent-worker?', ['agent-worker']),

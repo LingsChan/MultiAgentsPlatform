@@ -105,6 +105,12 @@ npm run build:self-hosted:win
 Keep the executable with the rest of the `win-unpacked` directory. To run the
 same client directly from source, use `npm run dev:self-hosted -- --workspace-url=http://localhost:8180`.
 
+### Review a PR from its link
+
+Set `OPENAGENTS_PR_REPO` in the Codex connector environment to the absolute path of the local clone shared by the two agents. Its `origin` must be the linked GitHub repository (HTTPS or `git@github.com`). Both agents need read access, and the connector needs Git fetch access.
+
+Enable `THREAD_COLLABORATION_ENABLED` and `AUTOMATIC_REVIEW_HANDOFF_ENABLED` on the backend. In a proactive thread, add both agents and assign the reviewer's `review_after` to the execution agent. Send a GitHub PR URL on its own. The connector fetches its head into a local ref that includes the commit SHA. The executor includes that SHA in its reply for the reviewer. A later push to the PR can be reviewed by sending the link again.
+
 ### Upstream OpenAgents releases
 
 Self-hosted releases are cut from `develop` onto the `release` branch and tagged

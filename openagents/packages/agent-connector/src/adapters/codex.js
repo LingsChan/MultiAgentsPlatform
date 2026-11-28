@@ -25,6 +25,7 @@ const http = require('http');
 const https = require('https');
 
 const { whereBinary } = require('../paths');
+const { preparePullRequest } = require('../pr-review');
 const BaseAdapter = require('./base');
 const { pendingImport } = require('../session-imports');
 const { redactSecrets, formatAttachmentsForPrompt, decodeConsoleOutput, BENIGN_CLI_OUTPUT, networkErrorText } = require('./utils');
@@ -464,7 +465,14 @@ class CodexAdapter extends BaseAdapter {
     if (this._useCliMode) {
       // Another agent's message, not a workflow step handed on to this one.
       const fromAgent = msg.senderType === 'agent' && !this._isWorkflowHandoff(msg);
-      await this._handleViaSubprocess(content, msgChannel, attachments, { fromAgent });
+      let review;
+      try {
+        review = await preparePullRequest(msg, this.agentEnv || process.env);
+      } catch {
+        await this.sendError(msgChannel, '无法获取 PR 提交。请检查链接是否属于已配置仓库，以及连接器的 Git 读取权限和网络连接。');
+        return;
+      }
+      await this._handleViaSubprocess(review ? content + '\n\n' + review : content, msgChannel, attachments, { fromAgent });
     } else if (this._directMode) {
       await this._handleViaDirectApi(content, msgChannel, attachments);
     } else {

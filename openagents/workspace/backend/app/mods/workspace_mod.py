@@ -1387,6 +1387,20 @@ async def _conversation_targets(event, channel, db, workspace, known_agents):
         return []
     if len(actual) == 1 and len(people) <= 1:
         return candidates  # Direct conversation, even if the agent is offline.
+    # A bare PR in a review thread asks its configured executor to start.
+    # Keep the usual routing choice when there is no unambiguous review pair.
+    from app.config import config
+    if (config.THREAD_COLLABORATION_ENABLED and config.AUTOMATIC_REVIEW_HANDOFF_ENABLED
+            and channel.orchestration_mode != "workflow"
+            and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/pull/[1-9]\d*/?", content.strip(), re.I)):
+        from app.services.thread_collaboration import settings
+        roles = settings(db, workspace.id, channel.name)
+        executors = {role.get("review_after") for reviewer, role in roles.items()
+                     if reviewer in candidates and role.get("review_after") in candidates
+                     and reviewer != role["review_after"]}
+        if len(executors) == 1:
+            event.metadata["routing_decision"] = "assign"
+            return list(executors)
     from app.models import WorkspaceCollaborator
     humans = db.execute(select(WorkspaceCollaborator).where(
         WorkspaceCollaborator.workspace_id == workspace.id,
@@ -1397,7 +1411,6 @@ async def _conversation_targets(event, channel, db, workspace, known_agents):
     if named and named in candidates:
         event.metadata["routing_decision"] = "assign"
         return [named]
-    from app.config import config
     if not config.ROUTER_LLM_ENABLED:
         event.metadata["router_unavailable"] = True
         return _routing_choice(event, candidates)
