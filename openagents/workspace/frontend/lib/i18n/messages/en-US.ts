@@ -11,6 +11,11 @@
  */
 
 export const messages = {
+  repositoryReview: {
+    analyzing: 'Analyzing', awaiting_review: 'Awaiting review', reviewed: 'Reviewed',
+    unassigned: 'Needs a reviewer', failed: 'Not completed', unversioned: 'Version unavailable',
+    commit: 'Commit SHA', snapshot: 'Snapshot SHA-256', next: 'Next: {names}', original: 'View full reply',
+  },
   routineHub: {
     heading: "Workspace routines",
     description: "Every routine, connected to the conversation behind it.",

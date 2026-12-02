@@ -113,6 +113,8 @@ Enable `THREAD_COLLABORATION_ENABLED` and `AUTOMATIC_REVIEW_HANDOFF_ENABLED` on 
 
 For a public Issue, send its `https://github.com/OWNER/REPO/issues/NUMBER` URL in the same thread. The connector reads the Issue through GitHub's public API and saves a local JSON snapshot. The executor hands the reviewer the snapshot path and its SHA-256 digest. Both agents must be able to read that path. Sending the link again after an edit starts a review of the updated Issue. GitHub comments are outside the snapshot.
 
+The initiating message carries the review record. Its summary shows the short version, current status and who is expected to act next. Expand it to see the full version and reviewers' comments. Resending the same URL starts a separate request, so later replies to the first request stay with its original version. A completed review records the reviewers' replies and leaves the merge decision to a person.
+
 ### Upstream OpenAgents releases
 
 Self-hosted releases are cut from `develop` onto the `release` branch and tagged

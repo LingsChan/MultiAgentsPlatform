@@ -13,7 +13,7 @@ def reviews_agent(description, agent_name):
         re.match(rf'^(?:请|帮我|请帮我|负责|你负责|主要负责)?\s*(?:审核|审查|复核|检查)\s*@?{re.escape(agent_name)}(?=这|的|所|\s|$)', text))
 
 
-def reviewer_targets(db, workspace, channel, event):
+def reviewer_targets(db, workspace, channel, event, *, request_id=None):
     from app.config import config
     if not config.AUTOMATIC_REVIEW_HANDOFF_ENABLED:
         return []
@@ -25,10 +25,16 @@ def reviewer_targets(db, workspace, channel, event):
         return []
     executor = event.source.removeprefix('openagents:')
     # Serialize deduplication with the message transaction.
-    db.execute(select(Channel).where(Channel.id == channel.id).with_for_update()).scalar_one()
-    root = db.execute(select(EventRecord).where(EventRecord.network_id == workspace.id,
-        EventRecord.target == f'channel/{channel.name}', EventRecord.type == 'workspace.message.posted',
-        EventRecord.source.like('human:%')).order_by(EventRecord.timestamp.desc()).limit(1)).scalar_one_or_none()
+    if request_id:
+        from app.services.repository_review import lock_request
+        root = lock_request(db, workspace, event.target, request_id)
+        if not root or (root.metadata_ or {}).get('repository_review', {}).get('status') != 'analyzing':
+            return []
+    else:
+        db.execute(select(Channel).where(Channel.id == channel.id).with_for_update()).scalar_one()
+        root = db.execute(select(EventRecord).where(EventRecord.network_id == workspace.id,
+            EventRecord.target == f'channel/{channel.name}', EventRecord.type == 'workspace.message.posted',
+            EventRecord.source.like('human:%')).order_by(EventRecord.timestamp.desc()).limit(1)).scalar_one_or_none()
     if not root or (root.payload or {}).get('message_type', 'chat') != 'chat':
         return []
     meta = root.metadata_ or {}

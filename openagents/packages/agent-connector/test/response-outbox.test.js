@@ -103,12 +103,28 @@ test('adapter captures the original trigger and retries with its current session
   adapter.client = { supportsMessageDelivery: async () => true, sendMessage: async (...args) => {
     sent.push(args); if (failing) throw Object.assign(new Error('unavailable'), { status: 503 });
   } };
-  await adapter.sendResponse('general', 'Answer');
+  const snapshot = { kind: 'pr', url: 'https://github.com/team/project/pull/1', version: 'a'.repeat(40) };
+  await adapter.sendResponse('general', 'Answer', { repositorySnapshot: snapshot });
   const saved = fs.readFileSync(path.join(directory, fs.readdirSync(directory)[0]), 'utf8');
   assert.ok(!saved.includes('SECRET') && !saved.includes('old-session'));
   adapter._channelTriggerId.general = 'new-request'; adapter._sessionId = 'new-session';
   failing = false; makeDue(adapter._replyOutbox()); await adapter._flushResponses();
   assert.equal(sent[1][4].metadata.in_reply_to, 'first-request');
+  assert.deepEqual(sent[1][4].metadata.repository_snapshot, snapshot);
   assert.equal(sent[1][4].sessionId, 'new-session');
   assert.equal(sent[0][4].idempotencyKey, sent[1][4].idempotencyKey);
+});
+
+test('a failed turn or unsolicited reply does not publish a repository snapshot', async () => {
+  const adapter = new BaseAdapter({ agentName: 'agent', workspaceId: 'ws', token: 'test' });
+  const metadata = [];
+  adapter._replyOutbox = () => ({ enqueue: entry => metadata.push(entry.metadata) });
+  const snapshot = { kind: 'issue', url: 'https://github.com/team/project/issues/1', version: 'a'.repeat(64) };
+  adapter._channelTriggerId.general = 'request';
+  await adapter.sendResponse('general', 'Interrupted', { statusKind: 'error', repositorySnapshot: snapshot });
+  await adapter.sendResponse('other', 'Background', { repositorySnapshot: snapshot });
+  assert.equal(metadata[0].in_reply_to, 'request');
+  assert.equal(metadata[0].repository_snapshot, undefined);
+  assert.equal(metadata[1].in_reply_to, undefined);
+  assert.equal(metadata[1].repository_snapshot, undefined);
 });

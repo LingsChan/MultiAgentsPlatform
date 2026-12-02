@@ -48,6 +48,7 @@ DeepSeek 团队的 Super-agent 研究原型面向单个 GitHub 仓库，按请�
 | 真实 Codex 接入 | 已通过本机单 Agent 联调 | Windows 主机完成设备配对，工作区点名 `codex-local` 后，真实 Codex CLI 在只读沙箱中回复，Chrome 可见回传结果 |
 | GitHub PR 链接复核 | 已通过单机双 Agent 联调 | 在配置了执行者和复核者的主动讨论串中发送 PR 链接。连接器固定 head SHA，两名 Agent 使用只读 Git 检查同一提交。已用本项目 PR #1 验证。 |
 | 公开 GitHub Issue 链接复核 | 已通过隔离工作区双 Agent 联调 | 连接器保存 Issue 的标题、正文、状态及更新时间，用文件字节的 SHA-256 标识版本。重新发送已编辑的 Issue 会保留旧快照。使用方式见[讨论串配置说明](openagents/workspace/README.md#review-a-github-issue-or-pr-from-its-link)。 |
+| 原消息下的复核记录 | 已实现只读协作的结果回传 | 发起消息下显示短版本号、状态和下一位负责人，展开后可读完整版本和复核意见。两次发送同一链接各自形成记录，按请求和执行回复的事件 ID 关联。 |
 | Windows 桌面客户端 | 已打包首个本机预览 | Windows x64 可执行程序可以登录当前工作区、在讨论串点名真实 Codex 并显示回复。[客户端构建说明](openagents/workspace/README.md#windows-desktop-client) |
 | 异地使用 | 待双设备实测 | 需在两台设备上通过 HTTPS 登录、接受邀请并接入真实 Agent，验证断线重连和设备访问范围 |
 
@@ -105,7 +106,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 
 自托管版使用本地邮箱和密码登录，由平台管理员预建账号，工作区所有者按已配置的邮箱发邀请。两个独立的 Chrome 浏览器会话在本机完成了发邀请、登录回跳和入组。借助 SQLite 测试库验证了错误账号无法接受邀请、成员不会收到机器令牌，以及两人互发私信时的发送人归属。前端生产构建、Compose 配置解析和 Nginx 配置检查已通过。完整的 Compose 启动仍待验证，本机镜像和依赖下载未完成。[本地协作集成测试](openagents/workspace/backend/tests/test_local_collaboration.py)
 
-**下一步开发**将仓库任务与发起消息关联。在原消息下记录 Issue 快照或 PR 提交、执行者、复核者和复核结果；同一事件重复送达时复用已有记录，新版本单独标为待复核。随后接入按任务授权的隔离分支写入与草稿 PR。双设备 HTTPS 联调单独排期，覆盖独立登录、邀请、真实 Agent 收发、断线恢复和设备访问范围。运行验证安排在 CI 或指定联调环境。
+**下一步开发**从群里的一个 Issue 开始，将仓库写入授权绑定到本次任务、执行 Agent 和目标仓库。获授权后创建隔离工作目录与分支，产出草稿 PR，再将 PR 链接和当前提交关联回原消息。双设备 HTTPS 联调单独排期，覆盖独立登录、邀请、真实 Agent 收发、断线恢复和设备访问范围。运行验证安排在 CI 或指定联调环境。
 
 | 待定问题 | 影响的决策 |
 | --- | --- |
@@ -129,3 +130,4 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 | 2026-11-26 | 将飞书、企业微信及普通微信群列入远期入口，记录试点次序、能力边界和原群派活的验收场景 | 三个渠道的公开接入文档；本轮为规划评估 |
 | 2026-11-28 | 发送 GitHub PR 链接即可按固定 SHA 分析与复核 | 本机两名真实 Codex 核对本项目 PR #1 的提交 `3c10ebe`，并在原讨论串返回结论 |
 | 2026-12-02 | 补齐公开 Issue 链接的只读分析与复核 | 两名真实 Codex 在隔离工作区读取 [Click Issue #19](https://github.com/pallets/click/issues/19) 的同一快照（SHA-256 前缀 `98570e925868`），复核者独立重算指纹，并指出应直接断言标准错误输出。相关连接器 128 项、后端 99 项测试通过。 |
+| 2026-12-02 | 原消息下显示版本、复核状态及待处理人，点击查看意见 | 在隔离工作区用真实 Issue 快照和测试 Agent 回复验证，客户端从待复核更新为已复核，刷新后仍能展开原意见；回归覆盖交错请求、重复回复和失败状态。 |

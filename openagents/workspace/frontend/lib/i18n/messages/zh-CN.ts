@@ -5,6 +5,11 @@ import type { Messages } from './en-US';
  * one that no longer exists in English — fails the build.
  */
 export const messages: Messages = {
+  repositoryReview: {
+    analyzing: '分析中', awaiting_review: '待复核', reviewed: '已复核',
+    unassigned: '待指派复核', failed: '未完成', unversioned: '版本未回传',
+    commit: '提交 SHA', snapshot: '快照 SHA-256', next: '下一位 {names}', original: '查看原消息',
+  },
   routineHub: {
     heading: "工作区定时任务",
     description: "每个定时任务，都与发起它的对话相连。",

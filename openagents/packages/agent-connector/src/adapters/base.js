@@ -2000,12 +2000,19 @@ class BaseAdapter {
    * structured field: an earlier attempt matched the word "completed" in the
    * message text and fired on every bash for-loop that ended in `done`.
    */
-  async sendResponse(channel, content, { statusKind = 'completed', model } = {}) {
+  async sendResponse(channel, content, { statusKind = 'completed', model, repositorySnapshot } = {}) {
     if (this._isMuted(channel)) return;
+    const metadata = { status_kind: statusKind };
+    const modelName = model || this.modelLabel();
+    if (modelName) metadata.model = modelName;
+    const trigger = this._channelTriggerId?.[channel];
+    if (trigger) {
+      metadata.in_reply_to = trigger;
+      if (repositorySnapshot && statusKind === 'completed') metadata.repository_snapshot = repositorySnapshot;
+    }
     try {
       await this._replyOutbox().enqueue({
-        channel, content,
-        metadata: { status_kind: statusKind, ...((model || this.modelLabel()) ? { model: model || this.modelLabel() } : {}), ...(this._channelTriggerId?.[channel] ? { in_reply_to: this._channelTriggerId[channel] } : {}) },
+        channel, content, metadata,
       });
     } catch (e) {
       this._log('Could not save or deliver the final reply; check the local response outbox and disk permissions.', 'error');
@@ -2124,11 +2131,14 @@ class BaseAdapter {
    */
   async sendError(channel, error) {
     if (this._isMuted(channel)) return;
+    const metadata = { status_kind: 'error' };
+    const trigger = this._channelTriggerId?.[channel];
+    if (trigger) metadata.in_reply_to = trigger;
     try {
       await this.client.sendMessage(this.workspaceId, channel, this.token, error, {
         senderType: 'agent',
         senderName: this.agentName,
-        metadata: { status_kind: 'error' },
+        metadata,
         sessionId: this._sessionId,
       });
     } catch (e) {

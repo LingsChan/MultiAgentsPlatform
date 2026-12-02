@@ -472,7 +472,9 @@ class CodexAdapter extends BaseAdapter {
         await this.sendError(msgChannel, '无法读取该仓库链接。请核对仓库、编号和连接器网络。Issue 需要公开可读，PR 需要 Git 读取权限。');
         return;
       }
-      await this._handleViaSubprocess(review ? content + '\n\n' + review : content, msgChannel, attachments, { fromAgent });
+      await this._handleViaSubprocess(review ? content + '\n\n' + review.prompt : content, msgChannel, attachments, {
+        fromAgent, repositorySnapshot: review?.snapshot,
+      });
     } else if (this._directMode) {
       await this._handleViaDirectApi(content, msgChannel, attachments);
     } else {
@@ -490,7 +492,7 @@ class CodexAdapter extends BaseAdapter {
     return workspaceModel || String(this._directModel || '').trim();
   }
 
-  async _handleViaSubprocess(content, msgChannel, attachments = [], { fromAgent = false } = {}) {
+  async _handleViaSubprocess(content, msgChannel, attachments = [], { fromAgent = false, repositorySnapshot } = {}) {
     // A missing cwd fails the spawn itself, and Node blames the shell for it
     // ("spawn C:\Windows\system32\cmd.exe ENOENT"), which names nothing the
     // user can fix. A configured folder that was never made (or was cleaned
@@ -576,6 +578,7 @@ class CodexAdapter extends BaseAdapter {
         if (result.responseText) {
           await this.sendResponse(msgChannel, result.responseText, {
             statusKind: CodexAdapter._endedEarly(result) ? 'error' : 'completed',
+            repositorySnapshot,
           });
           // A run that said something and then died (turn.failed, non-zero
           // exit) used to post only that opening line as the finished reply,

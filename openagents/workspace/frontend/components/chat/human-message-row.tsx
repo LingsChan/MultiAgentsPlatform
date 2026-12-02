@@ -8,11 +8,13 @@ import { useWorkspace } from '@/lib/workspace-context';
 import { useT } from '@/lib/i18n';
 import { isMyAddress, myAddress } from '@/lib/dm';
 import { humanMessageContent } from '@/lib/message-content';
+import { repositoryReviewFromRequest } from '@/lib/repository-review';
+import { RepositoryReviewRow } from './repository-review-row';
 import { ApprovalCard } from './approval-card';
 import { HumanAvatar } from './human-avatar';
 import { MarkdownContent } from './markdown-content';
 import { MessageAttachments, type MessageAttachment } from './message-attachments';
-import { MessageAudience } from './message-audience';
+import { MessageAudience, messageAudience } from './message-audience';
 import { MessageReactions } from './message-reactions';
 import { ReplyCitation, type ReplyCitationData } from './reply-citation';
 import { Button } from '@/components/ui/button';
@@ -40,7 +42,7 @@ export interface HumanMessageRowProps {
 // stay in the same column as theirs rather than becoming right-aligned
 // bubbles — the thread reads as one transcript.
 export function HumanMessageRow({ message, agents, agentNames, agentLabels, humanNames, selfMention, timestamp, attachments, approval, onMentionPerson, onReply, onRecall }: HumanMessageRowProps) {
-  const { currentUser } = useWorkspace();
+  const { currentUser, workspace } = useWorkspace();
   const t = useT();
   // In DMs the sender address identifies the viewer too — including legacy
   // conversations stored under the shared `human:user` address.
@@ -55,6 +57,7 @@ export function HumanMessageRow({ message, agents, agentNames, agentLabels, huma
     : ((mentionEmail && humanNames[mentionEmail.toLowerCase()]) || (message.senderName && message.senderName !== 'user' ? message.senderName : 'User'));
   const humanContent = humanMessageContent(message.content, attachments);
   const recalled = !!message.metadata.recalled;
+  const repositoryReview = repositoryReviewFromRequest(message);
   const canRecall = isCurrentUser && onRecall && !message.messageId.startsWith('optimistic-')
     && message.targetAgents?.length === 1 && message.targetAgents[0] === '__no_response__'
     && !message.metadata.routing_assignment && !message.metadata.approval_id
@@ -93,7 +96,10 @@ export function HumanMessageRow({ message, agents, agentNames, agentLabels, huma
             </>}
           </BubbleContent>
         </Bubble>
-        {!approval && !recalled && <MessageAudience message={message} isSender={isCurrentUser} agents={agents} />}
+        {!approval && repositoryReview && <RepositoryReviewRow review={repositoryReview}
+          workspaceId={workspace?.slug || workspace?.workspaceId || ''} threadId={message.sessionId} agentLabels={agentLabels} />}
+        {!approval && !recalled && (!repositoryReview || messageAudience(message) !== 'agent') &&
+          <MessageAudience message={message} isSender={isCurrentUser} agents={agents} />}
         {!approval && !recalled && <MessageReactions messageId={message.messageId}
           onReply={onReply ? () => onReply(message) : undefined}
           onRecall={canRecall ? () => onRecall(message) : undefined} />}

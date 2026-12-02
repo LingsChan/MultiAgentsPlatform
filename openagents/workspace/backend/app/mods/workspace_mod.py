@@ -38,15 +38,19 @@ class WorkspaceMod(TransformMod):
 
     async def process(self, event: Event, context: PipelineContext) -> Optional[Event]:
         from app.services.thread_collaboration import EVENT_TYPE, apply_instructions
+        from app.services.repository_review import project as project_repository_review
         if event.type == EVENT_TYPE:
             return None  # Written only by the authorized settings endpoint.
         if event.type == WorkspaceEventTypes.MESSAGE_POSTED:
             event.metadata.pop('thread_agent_instructions', None)
+            for key in ('repository_review', 'review_handoff', 'review_dispatched', 'review_blocked'):
+                event.metadata.pop(key, None)
         # Only internal approval resolution can supply this context value;
         # client event metadata never grants an execution bypass.
         if context.extra.get("approved_service_agent") and event.type == WorkspaceEventTypes.MESSAGE_POSTED:
             event.metadata["target_agents"] = [context.extra["approved_service_agent"]]
             apply_instructions(event, context)
+            project_repository_review(event, context)
             return event
         # An authenticated routing-choice endpoint supplies this in server
         # context, never in user-controlled event metadata. Keep approval gates.
@@ -55,6 +59,8 @@ class WorkspaceMod(TransformMod):
             event.metadata["target_agents"] = [context.extra["routing_assignment_agent"]]
             result = await gate_requests(event, context)
             apply_instructions(result, context)
+            if result:
+                project_repository_review(result, context)
             return result
         handler = _HANDLERS.get(event.type)
         if handler:
@@ -63,6 +69,8 @@ class WorkspaceMod(TransformMod):
                 from app.services.service_requests import gate_requests
                 result = await gate_requests(result, context)
                 apply_instructions(result, context)
+                if result:
+                    project_repository_review(result, context)
                 return result
             return result
         # Pass through unhandled event types unchanged
@@ -1390,9 +1398,10 @@ async def _conversation_targets(event, channel, db, workspace, known_agents):
     # A GitHub issue or PR link in a review thread asks its configured executor to start.
     # Keep the usual routing choice when there is no unambiguous review pair.
     from app.config import config
+    from app.services.repository_review import repository_link
     if (config.THREAD_COLLABORATION_ENABLED and config.AUTOMATIC_REVIEW_HANDOFF_ENABLED
-            and channel.orchestration_mode != "workflow"
-            and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/(?:pull|issues)/[1-9]\d*/?", content.strip(), re.I | re.ASCII)):
+            and channel.orchestration_mode != "workflow" and not content.lstrip().startswith('@')
+            and repository_link(content)):
         from app.services.thread_collaboration import settings
         roles = settings(db, workspace.id, channel.name)
         executors = {role.get("review_after") for reviewer, role in roles.items()
@@ -2483,6 +2492,10 @@ async def _handle_message_posted(event: Event, ctx: PipelineContext) -> Optional
     conversation_targets = director_targets if director_targets is not None else await _conversation_targets(
         event, channel, db, workspace, [n for n in known_agents if n not in protected]
     )
+    from app.services.repository_review import linked_parent
+    review_parent = (linked_parent(db, workspace, event) if config.THREAD_COLLABORATION_ENABLED
+                     and config.AUTOMATIC_REVIEW_HANDOFF_ENABLED and channel.response_mode != 'passive'
+                     and channel.orchestration_mode != 'workflow' and director_targets is None else None)
     if event.source.startswith("openagents:") and _agent_chat_stopped(db, workspace, channel):
         # The user stopped this thread. Route nothing from one agent to
         # another until a human speaks again, or the agent that was mid-post
@@ -2493,6 +2506,14 @@ async def _handle_message_posted(event: Event, ctx: PipelineContext) -> Optional
             channel.name,
         )
         targets = []
+    elif review_parent is not None:
+        # A concurrent human message must not move a pinned review onto a
+        # different request. Dispatch only configured, permitted reviewers.
+        from app.services.review_handoff import reviewer_targets
+        state = review_parent.metadata_['repository_review']
+        targets = (reviewer_targets(db, workspace, channel, event, request_id=review_parent.id)
+                   if review_parent.id == state['request_id'] and state['status'] == 'analyzing'
+                   and event.source == 'openagents:' + state['executor'] else [])
     elif (event.source.startswith("openagents:")
           and config.COMPLETION_ROUTING_ENABLED and len(real_participants) >= 2
           and not (channel.response_mode == "passive" and conversation_targets)

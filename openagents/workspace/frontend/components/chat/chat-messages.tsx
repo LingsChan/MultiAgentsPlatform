@@ -1,6 +1,7 @@
 'use client';
 
 import { applyMessageRecalls } from '@/lib/message-recall';
+import { applyRepositoryReviewUpdates } from '@/lib/repository-review';
 import { workspaceApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { MessageReactionsProvider } from './message-reactions';
@@ -52,7 +53,7 @@ function ChatMessagesContent({ messages, agents, className, scrollKey, loadOlder
 
   // Separate loading indicators (optimistic) from real messages
   const [locallyRecalled, setLocallyRecalled] = useState<Set<string>>(new Set());
-  const visibleMessages = useMemo(() => applyMessageRecalls(messages, locallyRecalled), [messages, locallyRecalled]);
+  const visibleMessages = useMemo(() => applyRepositoryReviewUpdates(applyMessageRecalls(messages, locallyRecalled)), [messages, locallyRecalled]);
   const recall = async (message: WorkspaceMessage) => {
     await workspaceApi.recallMessage(message.messageId);
     setLocallyRecalled(previous => new Set([...previous, message.messageId]));

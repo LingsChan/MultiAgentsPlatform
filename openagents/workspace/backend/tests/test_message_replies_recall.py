@@ -89,6 +89,16 @@ def test_recall_control_events_cannot_be_forged(client, workspace, thread):
     assert response.status_code == 403
 
 
+def test_recall_removes_repository_link_from_unassigned_history(client, workspace, thread, db):
+    original = post(client, workspace, thread)
+    record = db.get(EventRecord, original['id'])
+    record.metadata_ = {**record.metadata_, 'repository_review': {'url': 'https://github.com/team/repo/issues/1'}}
+    db.commit()
+    assert recall(client, workspace, original).status_code == 200
+    db.refresh(record)
+    assert 'repository_review' not in record.metadata_
+
+
 def test_pending_owner_approval_cannot_be_recalled_as_human_chat(client, workspace, thread, db):
     from app.models import WorkspaceMember, ChannelAgentSharing
     beta = db.get(WorkspaceMember, (workspace['id'], 'agent-beta'))

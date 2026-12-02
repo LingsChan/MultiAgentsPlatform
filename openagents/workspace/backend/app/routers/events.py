@@ -627,6 +627,7 @@ def recall_message(
         raise HTTPException(409, "This message has already started agent work")
     metadata.update(recalled=True, recalled_at=int(time.time() * 1000))
     metadata.pop("reply_to", None)
+    metadata.pop("repository_review", None)
     if choice:
         metadata["routing_choice"] = {**choice, "status": "dismissed"}
     original.metadata_ = metadata
