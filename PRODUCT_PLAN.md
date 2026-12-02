@@ -1,6 +1,6 @@
 # 多用户与多 Agent 协作管理平台 · 产品规划
 
-最近更新于 2026-12-02。当前阶段已从群聊接入单仓库的只读协作。执行者和复核者可以在同一讨论串核对 PR 提交或公开 Issue 快照。
+最近更新于 2026-12-03。两名 Agent 可以在同一讨论串核对 PR 提交或公开 Issue 快照。完成 Issue 复核后，执行 Agent 的所有者可以授权它在本机独立分支实施，随后查看改动。
 
 ## 产品目标与最终形态
 
@@ -49,6 +49,7 @@ DeepSeek 团队的 Super-agent 研究原型面向单个 GitHub 仓库，按请�
 | GitHub PR 链接复核 | 已通过单机双 Agent 联调 | 在配置了执行者和复核者的主动讨论串中发送 PR 链接。连接器固定 head SHA，两名 Agent 使用只读 Git 检查同一提交。已用本项目 PR #1 验证。 |
 | 公开 GitHub Issue 链接复核 | 已通过隔离工作区双 Agent 联调 | 连接器保存 Issue 的标题、正文、状态及更新时间，用文件字节的 SHA-256 标识版本。重新发送已编辑的 Issue 会保留旧快照。使用方式见[讨论串配置说明](openagents/workspace/README.md#review-a-github-issue-or-pr-from-its-link)。 |
 | 原消息下的复核记录 | 已实现只读协作的结果回传 | 发起消息下显示短版本号、状态和下一位负责人，展开后可读完整版本和复核意见。两次发送同一链接各自形成记录，按请求和执行回复的事件 ID 关联。 |
+| 已复核 Issue 的本地实施 | 已通过单机隔离联调 | 原消息下按次授权。配对执行者从复核时记录的提交创建独立分支，回报摘要和本地提交号。查看方式见[本地实施说明](openagents/workspace/README.md#implement-a-reviewed-issue-on-a-local-branch)。 |
 | Windows 桌面客户端 | 已打包首个本机预览 | Windows x64 可执行程序可以登录当前工作区、在讨论串点名真实 Codex 并显示回复。[客户端构建说明](openagents/workspace/README.md#windows-desktop-client) |
 | 异地使用 | 待双设备实测 | 需在两台设备上通过 HTTPS 登录、接受邀请并接入真实 Agent，验证断线重连和设备访问范围 |
 
@@ -106,7 +107,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 
 自托管版使用本地邮箱和密码登录，由平台管理员预建账号，工作区所有者按已配置的邮箱发邀请。两个独立的 Chrome 浏览器会话在本机完成了发邀请、登录回跳和入组。借助 SQLite 测试库验证了错误账号无法接受邀请、成员不会收到机器令牌，以及两人互发私信时的发送人归属。前端生产构建、Compose 配置解析和 Nginx 配置检查已通过。完整的 Compose 启动仍待验证，本机镜像和依赖下载未完成。[本地协作集成测试](openagents/workspace/backend/tests/test_local_collaboration.py)
 
-**下一步开发**从群里的一个 Issue 开始，将仓库写入授权绑定到本次任务、执行 Agent 和目标仓库。获授权后创建隔离工作目录与分支，产出草稿 PR，再将 PR 链接和当前提交关联回原消息。双设备 HTTPS 联调单独排期，覆盖独立登录、邀请、真实 Agent 收发、断线恢复和设备访问范围。运行验证安排在 CI 或指定联调环境。
+**下一步开发**让复核者针对实施后的本地提交检查差异，将复核意见关联回原消息，供成员决定是否发布草稿 PR。双设备 HTTPS 联调单独排期，覆盖独立登录、邀请、真实 Agent 收发、断线恢复和设备访问范围。运行验证安排在 CI 或指定联调环境。
 
 | 待定问题 | 影响的决策 |
 | --- | --- |
@@ -131,3 +132,4 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 | 2026-11-28 | 发送 GitHub PR 链接即可按固定 SHA 分析与复核 | 本机两名真实 Codex 核对本项目 PR #1 的提交 `3c10ebe`，并在原讨论串返回结论 |
 | 2026-12-02 | 补齐公开 Issue 链接的只读分析与复核 | 两名真实 Codex 在隔离工作区读取 [Click Issue #19](https://github.com/pallets/click/issues/19) 的同一快照（SHA-256 前缀 `98570e925868`），复核者独立重算指纹，并指出应直接断言标准错误输出。相关连接器 128 项、后端 99 项测试通过。 |
 | 2026-12-02 | 原消息下显示版本、复核状态及待处理人，点击查看意见 | 在隔离工作区用真实 Issue 快照和测试 Agent 回复验证，客户端从待复核更新为已复核，刷新后仍能展开原意见；回归覆盖交错请求、重复回复和失败状态。 |
+| 2026-12-03 | 在复核记录中授权执行 Agent 在本机独立分支实施 | 隔离工作区验证了浏览器授权、连接器领取、生成本地提交和迟到结果回传。另在 Click 的隔离副本中，真实 Codex 针对 Issue #19 补充了标准错误输出断言，生成本地提交 `8e7af8e`，该用例在本机通过。 |

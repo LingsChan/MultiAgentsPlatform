@@ -10,6 +10,15 @@ export const messages: Messages = {
     unassigned: '待指派复核', failed: '未完成', unversioned: '版本未回传',
     commit: '提交 SHA', snapshot: '快照 SHA-256', next: '下一位 {names}', original: '查看原消息',
   },
+  repositoryTask: {
+    start: '在独立分支实施', confirm: '授权并开始',
+    scope: '授权 {agent} 在连接器主机上为 {repo} 创建独立分支，按此 Issue 快照修改文件，并在本地提交改动。',
+    base: '起始提交', branch: '本地分支', commit: '本地提交',
+    authorized: '已授权，等待执行', running: '实施中', completed: '本地实施已完成',
+    failed: '本地实施失败', expired: '实施授权已过期',
+    awaitingReceipt: '实施已超时，等待执行结果',
+    readFailed: '无法读取实施状态。', writeFailed: '未能确认授权结果，请核对任务状态后重试。',
+  },
   routineHub: {
     heading: "工作区定时任务",
     description: "每个定时任务，都与发起它的对话相连。",

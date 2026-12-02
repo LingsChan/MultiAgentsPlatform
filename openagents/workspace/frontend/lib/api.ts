@@ -1,4 +1,5 @@
 import { normalizePolicyRequirements } from './approvals';
+import type { RepositoryTaskAccess } from './repository-review';
 import { getApiBaseUrl, getProjectPreviewUrl } from '@/lib/api-base';
 import type { ProjectPreview, ProjectUpload } from './web-projects';
 import type { ArtifactReference, ThreadArtifactSetting } from './thread-artifacts';
@@ -2890,6 +2891,18 @@ class WorkspaceApi {
   async updateDMPreference(sessionId: string, update: { pinned?: boolean; starred?: boolean }): Promise<unknown> {
     const link = await this.getThreadLink(sessionId);
     return this.request(`/v1/thread-links/${link.id}/preferences`, { method: 'PATCH', body: JSON.stringify({ network: this.requireWorkspace(), ...update }) });
+  }
+
+  async getRepositoryTask(channel: string, requestId: string, signal?: AbortSignal): Promise<RepositoryTaskAccess> {
+    const params = new URLSearchParams({ network: this.requireWorkspace(), channel, request_id: requestId });
+    return this.request(`/v1/repository-tasks/from-review?${params}`, { signal });
+  }
+
+  async authorizeRepositoryTask(channel: string, requestId: string, version: string): Promise<RepositoryTaskAccess> {
+    return this.request('/v1/repository-tasks/from-review', {
+      method: 'POST',
+      body: JSON.stringify({ network: this.requireWorkspace(), channel, request_id: requestId, version }),
+    });
   }
 
   async getThreadLink(sessionId: string): Promise<{ id: string; session_id: string }> {

@@ -93,6 +93,16 @@ class WorkspaceClient {
     return new WorkspaceClient(this.endpoint, { agentName });
   }
 
+  async claimRepositoryTask(id, token, binding) {
+    const reply = await this._post('/v1/repository-tasks/' + encodeURIComponent(id) + '/claim', binding, this._wsHeaders(token));
+    if (!reply.data?.id) throw new Error('Task claim did not return a grant');
+    return reply.data;
+  }
+
+  async finishRepositoryTask(id, token, binding, result) {
+    return this._post('/v1/repository-tasks/' + encodeURIComponent(id) + '/finish', { ...binding, ...result }, this._wsHeaders(token));
+  }
+
   /**
    * Request headers + the agent identity header. Applied in every transport
    * helper (_get/_getRaw/_post/_put/_patch/_delete) so no call site can forget

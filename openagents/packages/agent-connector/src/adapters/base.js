@@ -391,10 +391,12 @@ class BaseAdapter {
         workingDir: this.workingDir || defaultAgentWorkdir(this.agentName),
       });
       this._sessionId = (joinResult && joinResult.session_id) || null;
+      this._joinRetryAt = 0;
       this._log(`Joined workspace ${this.workspaceId}${this._sessionId ? ` (session ${this._sessionId.slice(0, 8)})` : ''}`);
       this._reportStatus(null); // joined OK → clear any prior error
       return true;
     } catch (e) {
+      this._joinRetryAt = Date.now() + 30000;
       const { reason, message } = classifyJoinError(e);
       this._log(`${message} (status: ${e && e.statusCode != null ? e.statusCode : 'n/a'})`);
       this._reportStatus(reason, message);
@@ -603,6 +605,13 @@ class BaseAdapter {
 
   async _heartbeat() {
     try {
+      if (this._joinRetryAt) {
+        if (Date.now() < this._joinRetryAt) return;
+        // Presence updates and the periodic heartbeat can overlap. One join
+        // must finish before another rotates the freshly issued session.
+        this._joinRetryAt = Infinity;
+        if (!await this._joinWorkspace()) return;
+      }
       await this.client.heartbeat(this.workspaceId, this.agentName, this.token, this._sessionId, this.presenceFields());
       this._heartbeatFailStreak = 0;
       const recovered = this._heartbeatFailures.succeed();
@@ -2026,7 +2035,15 @@ class BaseAdapter {
       directory: this._responseOutboxDirectory,
       log: (message, level) => this._log(message, level),
       onRevoked: () => this._onSessionRevoked(),
+      ready: entry => !entry.repositoryTask || (Boolean(this._sessionId) &&
+        (!entry.repositoryTask.finalize || typeof this._finalizeRepositoryTask === 'function')),
       prepare: async (entry) => {
+        if (entry.repositoryTask?.finalize) {
+          const result = await this._finalizeRepositoryTask(entry.repositoryTask);
+          const { finalize, ...receipt } = entry.repositoryTask;
+          return { safeRetry: true, repositoryTask: { ...receipt, result } };
+        }
+        if (entry.repositoryTask) return { safeRetry: true };
         // Old/custom servers may not support idempotency. Never blindly retry
         // an ambiguous send against one of those servers.
         const safeRetry = this.client.supportsMessageDelivery
@@ -2044,6 +2061,13 @@ class BaseAdapter {
         return { ...published, safeRetry };
       },
       send: async (entry) => {
+        if (entry.repositoryTask) {
+          const { id, channel, triggerId, proof, result } = entry.repositoryTask;
+          return this.client.finishRepositoryTask(id, this.token, {
+            network: this.workspaceId, channel, agent_name: this.agentName,
+            session_id: this._sessionId, trigger_id: triggerId, receipt_proof: proof,
+          }, result);
+        }
         if (this._isMuted(entry.channel)) throw new Error('Channel is muted');
         return this.client.sendMessage(this.workspaceId, entry.channel, this.token, entry.content, {
           attachments: entry.attachments, senderType: 'agent', senderName: this.agentName,

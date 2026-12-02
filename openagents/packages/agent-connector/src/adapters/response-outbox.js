@@ -8,10 +8,11 @@ const { isTransientNetworkError, isLogPoint } = require('./failure-streak');
 
 /** Final answers are saved before delivery; neither tokens nor session IDs are saved. */
 class ResponseOutbox {
-  constructor({ endpoint, workspaceId, agentName, directory, prepare, send, log, onRevoked }) {
+  constructor({ endpoint, workspaceId, agentName, directory, prepare, send, log, onRevoked, ready = () => true }) {
     const scope = createHash('sha256').update(JSON.stringify([endpoint, workspaceId, agentName])).digest('hex');
     this.directory = directory || path.join(os.homedir(), '.openagents', 'response-outbox', scope);
     this.prepare = prepare;
+    this.ready = ready;
     this.send = send;
     this.log = log;
     this.onRevoked = onRevoked;
@@ -55,17 +56,31 @@ class ResponseOutbox {
     const waitingChannels = new Set();
     for (const entry of entries) {
       if (waitingChannels.has(entry.channel)) continue;
-      if (entry.blocked || entry.nextAttemptAt > Date.now()) {
+      if (entry.blocked || entry.nextAttemptAt > Date.now() || !this.ready(entry)) {
         waitingChannels.add(entry.channel);
         continue;
       }
       try {
         if (!entry.prepared) {
-          Object.assign(entry, await this.prepare(entry), { prepared: true });
-          this.save(entry);
+          const prepared = { ...entry, ...await this.prepare(entry), prepared: true };
+          try {
+            this.save(prepared);
+          } catch {
+            // The intent is still on disk. Re-prepare it after recovery and
+            // never send a receipt that has not yet been atomically saved.
+            waitingChannels.add(entry.channel);
+            this.log('Could not persist prepared reply. Original outbox entry retained.', 'error');
+            continue;
+          }
+          Object.assign(entry, prepared);
+          if (!this.ready(entry)) {
+            waitingChannels.add(entry.channel);
+            continue;
+          }
         }
         await this.send(entry);
-        fs.unlinkSync(path.join(this.directory, `${entry.id}.json`));
+        // Both sessions may observe the same idempotent acknowledgement.
+        fs.rmSync(path.join(this.directory, `${entry.id}.json`), { force: true });
         if (entry.attempts) this.log(`Delivered saved reply ${entry.id} after recovery.`);
       } catch (e) {
         waitingChannels.add(entry.channel);
@@ -76,11 +91,16 @@ class ResponseOutbox {
           this.onRevoked();
           return;
         }
-        const retry = isTransientNetworkError(e) && (!entry.prepared || entry.safeRetry);
+        const waitingForGit = e.code === 'ISSUE_REF_LOCKED' && Boolean(entry.repositoryTask?.finalize) && !entry.prepared;
+        const retry = waitingForGit || (isTransientNetworkError(e) && (!entry.prepared || entry.safeRetry));
         entry.blocked = !retry;
         entry.nextAttemptAt = Date.now() + Math.min(300000, 1000 * 2 ** Math.min(entry.attempts, 8));
         this.save(entry);
         if (isLogPoint(entry.attempts)) {
+          if (waitingForGit) {
+            this.log(`Repository task ${entry.repositoryTask.id} is waiting for a Git ref lock. Its saved result will retry.`, 'warn');
+            continue;
+          }
           this.log(`Reply ${entry.id} saved locally: ${retry ? 'delivery will retry' : 'delivery needs attention; automatic retries paused'}${e.status ? ` (HTTP ${e.status})` : ''}.`, retry ? 'warn' : 'error');
         }
       }

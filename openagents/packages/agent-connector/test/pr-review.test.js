@@ -127,6 +127,13 @@ test('Codex attaches the local Issue digest to the final reply independently of 
   const snapshotDir = path.join(repo, '.git/openagents/issues/19');
   const bytes = await fs.readFile(path.join(snapshotDir, snapshot.version + '.json'));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), snapshot.version);
+
+  adapter.agentEnv.OPENAGENTS_ISSUE_WRITE_ENABLED = '1';
+  adapter._codexBin = 'wsl:/usr/local/bin/codex';
+  await adapter._handleMessage({ messageId: 'request-20', senderType: 'human', content: url });
+  assert.equal(published.length, 2);
+  assert.deepEqual(published[1].metadata.repository_snapshot, { kind: 'issue', url, version: snapshot.version });
+  assert.equal(adapter.agentEnv.OPENAGENTS_ISSUE_WRITE_ENABLED, '1');
 });
 
 test('a repository read failure refers to the human request and leaves later errors uncorrelated', async t => {

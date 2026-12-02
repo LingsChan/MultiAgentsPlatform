@@ -16,6 +16,15 @@ export const messages = {
     unassigned: 'Needs a reviewer', failed: 'Not completed', unversioned: 'Version unavailable',
     commit: 'Commit SHA', snapshot: 'Snapshot SHA-256', next: 'Next: {names}', original: 'View full reply',
   },
+  repositoryTask: {
+    start: 'Implement on a separate branch', confirm: 'Authorize and start',
+    scope: 'Authorize {agent} to create a separate branch for {repo} on the connector host, edit files for this Issue snapshot, and commit the changes locally.',
+    base: 'Base commit', branch: 'Local branch', commit: 'Local commit',
+    authorized: 'Authorized, awaiting execution', running: 'Implementation in progress', completed: 'Local implementation completed',
+    failed: 'Local implementation failed', expired: 'Implementation authorization expired',
+    awaitingReceipt: 'Implementation timed out, awaiting the result',
+    readFailed: 'Could not load the implementation status.', writeFailed: 'Could not confirm authorization. Check the task status before retrying.',
+  },
   routineHub: {
     heading: "Workspace routines",
     description: "Every routine, connected to the conversation behind it.",

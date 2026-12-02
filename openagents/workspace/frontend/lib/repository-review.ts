@@ -1,5 +1,18 @@
 import type { WorkspaceMessage } from './types';
 
+export interface RepositoryTaskAccess {
+  can_authorize: boolean;
+  base_sha: string | null;
+  task: {
+    id: string;
+    status: 'authorized' | 'running' | 'completed' | 'failed' | 'expired';
+    claimed_at?: number;
+    branch: string | null;
+    commit_sha?: string | null;
+    summary: string | null;
+  } | null;
+}
+
 export interface RepositoryReview {
   request_id: string;
   url: string;

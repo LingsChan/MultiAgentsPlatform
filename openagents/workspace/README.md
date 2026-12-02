@@ -115,6 +115,17 @@ For a public Issue, send its `https://github.com/OWNER/REPO/issues/NUMBER` URL i
 
 The initiating message carries the review record. Its summary shows the short version, current status and who is expected to act next. Expand it to see the full version and reviewers' comments. Resending the same URL starts a separate request, so later replies to the first request stay with its original version. A completed review records the reviewers' replies and leaves the merge decision to a person.
 
+### Implement a reviewed Issue on a local branch
+
+1. On the execution agent's paired device, set `OPENAGENTS_ISSUE_WRITE_ENABLED=1` alongside `OPENAGENTS_PR_REPO` in that Codex connector's environment and restart the connector. Run the connector, Git and Codex CLI in the same environment with a local checkout. On Windows, use native Windows tools or run all three inside the same WSL distribution. Reviews that use Codex across the Windows/WSL boundary do not offer local implementation. Keep the ordinary chat sandbox at its read-only default.
+2. Send the Issue link in the review thread. The executor records both the Issue snapshot and the current local commit. Existing reviews created before the connector recorded a base commit can be refreshed by sending the link again.
+3. Once the review is complete, the execution agent's owner can expand the original message, choose **在独立分支实施** in the Chinese client, check the agent, repository and base commit, and confirm. The workspace's approval policy and thread access also apply.
+4. Expand the same message to see the outcome, branch and full commit. The checkout lives in a sibling directory named `<repo>.openagents-worktrees/<task-id>`. Inspect the result there or run `git diff <base-sha> <commit-sha>` in the configured clone. Failed runs can leave edits in the task checkout for inspection.
+
+Each authorization covers one local run. Re-delivery of its message cannot start a second run. Publishing a branch or opening a PR requires a separate decision.
+
+If Git reports a busy ref lock during publication, the connector keeps the pending result and retries. After an interrupted Git process, the device owner can inspect the lock and the running Git processes. Once the lock is released, delivery resumes for the same task.
+
 ### Upstream OpenAgents releases
 
 Self-hosted releases are cut from `develop` onto the `release` branch and tagged

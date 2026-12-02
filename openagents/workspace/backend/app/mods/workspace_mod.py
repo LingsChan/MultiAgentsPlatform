@@ -43,7 +43,8 @@ class WorkspaceMod(TransformMod):
             return None  # Written only by the authorized settings endpoint.
         if event.type == WorkspaceEventTypes.MESSAGE_POSTED:
             event.metadata.pop('thread_agent_instructions', None)
-            for key in ('repository_review', 'review_handoff', 'review_dispatched', 'review_blocked'):
+            for key in ('repository_review', 'review_handoff', 'review_dispatched', 'review_blocked',
+                        'repository_task_id', 'repository_request_id'):
                 event.metadata.pop(key, None)
         # Only internal approval resolution can supply this context value;
         # client event metadata never grants an execution bypass.

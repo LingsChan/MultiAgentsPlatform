@@ -29,6 +29,21 @@ def _version(state, snapshot):
     return version.lower() if len(version) == length and re.fullmatch('[0-9a-fA-F]+', version) else None
 
 
+def _bind_local_checkout(db, workspace, sender, event, context, state):
+    """Only the paired executor can attach a writable checkout to a read-only review."""
+    from app.access import resolve_machine_token
+    from app.models import WorkspaceMember
+    snapshot = event.metadata.get('repository_snapshot') or {}
+    base = snapshot.get('base_sha')
+    if not isinstance(base, str) or not re.fullmatch(r'[0-9a-f]{40}', base):
+        return
+    _, node = resolve_machine_token(db, context.extra.get('token'))
+    member = db.get(WorkspaceMember, (workspace.id, sender))
+    if (node and member and member.session_id and member.session_id == event.metadata.get('session_id')
+            and node.workspace_id == workspace.id and node.id == member.node_id):
+        state.update(base_sha=base, executor_node_id=str(node.id))
+
+
 def linked_parent(db, workspace, event):
     """Only a same-workspace, same-thread chat can identify the original request."""
     trigger = (event.metadata or {}).get('in_reply_to')
@@ -114,6 +129,8 @@ def project(event, context):
         if failure or not version:
             status = 'failed' if failure else 'unversioned'
         state.update(execution_message_id=event.id, version=version, reviewers=reviewers, status=status)
+        if state['kind'] == 'issue' and version and not failure:
+            _bind_local_checkout(db, ws, sender, event, context, state)
     elif (parent.id == state['execution_message_id'] and sender in state['reviewers']
           and state['version'] and state['status'] in ('awaiting_review', 'failed')
           and not any(item['reviewer'] == sender for item in state['opinions'])):

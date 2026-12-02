@@ -6,6 +6,7 @@ import type { RepositoryReview } from '@/lib/repository-review';
 import { useT } from '@/lib/i18n';
 import { messagePath } from '@/lib/thread-link';
 import { MarkdownContent } from './markdown-content';
+import { RepositoryTaskAction } from './repository-task-action';
 
 export function RepositoryReviewRow({ review, workspaceId, threadId, agentLabels }: {
   review: RepositoryReview; workspaceId: string; threadId: string; agentLabels: Record<string, string>;
@@ -45,6 +46,11 @@ export function RepositoryReviewRow({ review, workspaceId, threadId, agentLabels
                 className="underline underline-offset-2 hover:text-foreground">{t('repositoryReview.original')}</a>}
             </div>
           ))}
+          {review.kind === 'issue' && review.status === 'reviewed' && review.version && (
+            <RepositoryTaskAction key={JSON.stringify([workspaceId, threadId, review.request_id, review.version])}
+              channel={threadId} requestId={review.request_id} version={review.version}
+              executor={label(review.executor)} url={review.url} />
+          )}
         </>}
       </div>}
     </div>

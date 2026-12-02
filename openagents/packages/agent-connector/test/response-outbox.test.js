@@ -41,6 +41,28 @@ test('saved reply survives a 503 and restart with the same key, content and requ
   assert.deepEqual(fs.readdirSync(directory), []);
 });
 
+test('a locked task ref keeps its finalization pending until Git releases it', async t => {
+  let locked = true;
+  const sent = [];
+  const { outbox, logs } = fixture(t, {
+    prepare: async () => {
+      if (locked) throw Object.assign(new Error('ref is locked'), { code: 'ISSUE_REF_LOCKED' });
+      return { safeRetry: true };
+    },
+    send: async entry => sent.push(entry.id),
+  });
+  await outbox.enqueue({ channel: 'repository-task:one', repositoryTask: { id: 'one', finalize: { summary: 'Ready' } } });
+  const [pending] = outbox.readEntries();
+  assert.equal(pending.blocked, false);
+  assert.equal(pending.prepared, undefined);
+  assert.match(logs[0], /Git ref lock/);
+  locked = false;
+  makeDue(outbox);
+  await outbox.flush();
+  assert.deepEqual(sent, [pending.id]);
+  assert.deepEqual(outbox.readEntries(), []);
+});
+
 test('ambiguous HTTP delivery retries the same idempotency key', async t => {
   const received = new Map(); let calls = 0;
   const server = http.createServer((req, res) => {
@@ -127,4 +149,36 @@ test('a failed turn or unsolicited reply does not publish a repository snapshot'
   assert.equal(metadata[0].repository_snapshot, undefined);
   assert.equal(metadata[1].in_reply_to, undefined);
   assert.equal(metadata[1].repository_snapshot, undefined);
+});
+
+test('a saved receipt waits through a startup join failure and uses the recovered session', async t => {
+  const { directory } = fixture(t);
+  const adapter = new BaseAdapter({ workspaceId: 'ws', agentName: 'agent', token: 'token' });
+  adapter._responseOutboxDirectory = directory;
+  adapter._log = () => {};
+  let joins = 0;
+  const sends = [];
+  adapter.client = {
+    joinNetwork: async () => {
+      if (++joins === 1) throw Object.assign(new Error('offline'), { code: 'ECONNRESET' });
+      return { session_id: 'joined' };
+    },
+    heartbeat: async () => {},
+    finishRepositoryTask: async (id, token, binding) => { sends.push(binding.session_id); },
+  };
+  const outbox = adapter._replyOutbox();
+  await outbox.enqueue({ channel: 'repository-task:one', repositoryTask: {
+    id: 'one', channel: 'original', triggerId: 'trigger', proof: 'scoped', result: { status: 'failed', summary: 'Stopped' },
+  } });
+  assert.equal(await adapter._joinWorkspace(), false);
+  await outbox.flush();
+  const [entry] = outbox.readEntries();
+  assert.ok(!entry.blocked && entry.attempts === 0);
+  assert.deepEqual(sends, []);
+  adapter._joinRetryAt = 1;
+  await Promise.all([adapter._heartbeat(), adapter._heartbeat()]);
+  await outbox.flush();
+  assert.equal(joins, 2);
+  assert.deepEqual(sends, ['joined']);
+  assert.deepEqual(outbox.readEntries(), []);
 });

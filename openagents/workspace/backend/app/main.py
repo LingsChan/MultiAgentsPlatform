@@ -24,7 +24,7 @@ from app.services.routine_backoff import ROUTINE_STUCK_MS
 # Registers the commit hooks that invalidate cached permission results; it must
 # load before any request can write permission rows.
 import app.services.permission_cache  # noqa: E402,F401
-from app.routers import imported_sessions, personal_settings, hub, mcp, oauth, public_shares, web_projects, reactions, agent_services, account, agent_profile, app_version, approvals, auth, briefs, browser, cloud_agents, devices, hosted_agents, events, feedback, fetch, files, grants, groups, integrations, invites, issues, knowledge, model_access, network, nodes, notifications, onboarding, read_state, registry, routines, search, shares, sharing, tasks, thread_access, timers, todos, watches, workflows, workspaces
+from app.routers import imported_sessions, personal_settings, hub, mcp, oauth, public_shares, web_projects, reactions, agent_services, account, agent_profile, app_version, approvals, auth, briefs, browser, cloud_agents, devices, hosted_agents, events, feedback, fetch, files, grants, groups, integrations, invites, issues, knowledge, model_access, network, nodes, notifications, onboarding, read_state, registry, repository_tasks, routines, search, shares, sharing, tasks, thread_access, timers, todos, watches, workflows, workspaces
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -695,6 +695,9 @@ async def _log_validation_errors(request: Request, exc: RequestValidationError):
         return _ValidationJSONResponse(
             status_code=422, content={"message": "Enter a valid email and password"},
         )
+    if request.scope.get("endpoint") in (repository_tasks.claim, repository_tasks.finish):
+        # These bodies may contain claim nonces, session credentials and receipt proofs.
+        return _ValidationJSONResponse(status_code=422, content={"message": "Invalid repository task request fields"})
     try:
         body = await request.body()
         body_preview = body.decode("utf-8", errors="replace")[:1024]
@@ -718,6 +721,7 @@ app.include_router(agent_services.router)
 app.include_router(account.router)
 app.include_router(app_version.router)
 app.include_router(approvals.router)
+app.include_router(repository_tasks.router)
 app.include_router(sharing.router)
 app.include_router(groups.router)
 app.include_router(grants.router)
