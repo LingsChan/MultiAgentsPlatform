@@ -39,6 +39,11 @@ class GitHubClient {
     return this._get(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`, token);
   }
 
+  async getIssue(owner, name, number) {
+    if (!/^[1-9]\d*$/.test(String(number))) throw new Error('Invalid issue number');
+    return this._get(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/issues/${number}`);
+  }
+
   /**
    * @param {string} owner
    * @param {string} name
@@ -109,7 +114,7 @@ class GitHubClient {
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': USER_AGENT,
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...extra,
     };
   }

@@ -105,11 +105,13 @@ npm run build:self-hosted:win
 Keep the executable with the rest of the `win-unpacked` directory. To run the
 same client directly from source, use `npm run dev:self-hosted -- --workspace-url=http://localhost:8180`.
 
-### Review a PR from its link
+### Review a GitHub Issue or PR from its link
 
 Set `OPENAGENTS_PR_REPO` in the Codex connector environment to the absolute path of the local clone shared by the two agents. Its `origin` must be the linked GitHub repository (HTTPS or `git@github.com`). Both agents need read access, and the connector needs Git fetch access.
 
 Enable `THREAD_COLLABORATION_ENABLED` and `AUTOMATIC_REVIEW_HANDOFF_ENABLED` on the backend. In a proactive thread, add both agents and assign the reviewer's `review_after` to the execution agent. Send a GitHub PR URL on its own. The connector fetches its head into a local ref that includes the commit SHA. The executor includes that SHA in its reply for the reviewer. A later push to the PR can be reviewed by sending the link again.
+
+For a public Issue, send its `https://github.com/OWNER/REPO/issues/NUMBER` URL in the same thread. The connector reads the Issue through GitHub's public API and saves a local JSON snapshot. The executor hands the reviewer the snapshot path and its SHA-256 digest. Both agents must be able to read that path. Sending the link again after an edit starts a review of the updated Issue. GitHub comments are outside the snapshot.
 
 ### Upstream OpenAgents releases
 

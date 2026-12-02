@@ -1,6 +1,6 @@
 # 多用户与多 Agent 协作管理平台 · 产品规划
 
-最近更新：2026-11-26。当前阶段：已有 Windows 群聊协作原型，正在规划从群聊进入代码仓库的第一条工作流程。
+最近更新于 2026-12-02。当前阶段已从群聊接入单仓库的只读协作。执行者和复核者可以在同一讨论串核对 PR 提交或公开 Issue 快照。
 
 ## 产品目标与最终形态
 
@@ -46,6 +46,8 @@ DeepSeek 团队的 Super-agent 研究原型面向单个 GitHub 仓库，按请�
 | 消息路由和收发 | 已完成本机 HTTP 集成验证 | 两个人类签名会话、四个脚本 Agent 客户端分别连接同一测试服务 |
 | 自托管入口、独立登录与邀请 | 已通过本机浏览器与 API 验证 | 两个独立浏览器会话完成登录、发邀请和入组，API 集成测试验证消息归属；见 [本地启动说明](openagents/workspace/README.md#start-multiagentsplatform-locally) |
 | 真实 Codex 接入 | 已通过本机单 Agent 联调 | Windows 主机完成设备配对，工作区点名 `codex-local` 后，真实 Codex CLI 在只读沙箱中回复，Chrome 可见回传结果 |
+| GitHub PR 链接复核 | 已通过单机双 Agent 联调 | 在配置了执行者和复核者的主动讨论串中发送 PR 链接。连接器固定 head SHA，两名 Agent 使用只读 Git 检查同一提交。已用本项目 PR #1 验证。 |
+| 公开 GitHub Issue 链接复核 | 已通过隔离工作区双 Agent 联调 | 连接器保存 Issue 的标题、正文、状态及更新时间，用文件字节的 SHA-256 标识版本。重新发送已编辑的 Issue 会保留旧快照。使用方式见[讨论串配置说明](openagents/workspace/README.md#review-a-github-issue-or-pr-from-its-link)。 |
 | Windows 桌面客户端 | 已打包首个本机预览 | Windows x64 可执行程序可以登录当前工作区、在讨论串点名真实 Codex 并显示回复。[客户端构建说明](openagents/workspace/README.md#windows-desktop-client) |
 | 异地使用 | 待双设备实测 | 需在两台设备上通过 HTTPS 登录、接受邀请并接入真实 Agent，验证断线重连和设备访问范围 |
 
@@ -103,7 +105,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 
 自托管版使用本地邮箱和密码登录，由平台管理员预建账号，工作区所有者按已配置的邮箱发邀请。两个独立的 Chrome 浏览器会话在本机完成了发邀请、登录回跳和入组。借助 SQLite 测试库验证了错误账号无法接受邀请、成员不会收到机器令牌，以及两人互发私信时的发送人归属。前端生产构建、Compose 配置解析和 Nginx 配置检查已通过。完整的 Compose 启动仍待验证，本机镜像和依赖下载未完成。[本地协作集成测试](openagents/workspace/backend/tests/test_local_collaboration.py)
 
-**下一步开发**按上方首个切片推进。双设备 HTTPS 联调单独排期，覆盖独立登录、邀请、真实 Agent 收发、断线恢复和设备访问范围。开发过程采用静态检查，运行验证安排在 CI 或指定联调环境。
+**下一步开发**将仓库任务与发起消息关联。在原消息下记录 Issue 快照或 PR 提交、执行者、复核者和复核结果；同一事件重复送达时复用已有记录，新版本单独标为待复核。随后接入按任务授权的隔离分支写入与草稿 PR。双设备 HTTPS 联调单独排期，覆盖独立登录、邀请、真实 Agent 收发、断线恢复和设备访问范围。运行验证安排在 CI 或指定联调环境。
 
 | 待定问题 | 影响的决策 |
 | --- | --- |
@@ -125,3 +127,5 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 | 2026-11-25 | 将 Windows 桌面客户端作为首版主要入口，打包本机预览 | 实测打包后的可执行程序登录、打开讨论串、点名真实 Codex 并收到新回复 |
 | 2026-11-26 | 明确多 Agent 群聊与多 Agent 仓库协作两条产品主线，补充单仓库首轮交付建议 | 产品方向讨论、DeepSeek 研究原型说明、现有 GitHub 客户端静态检查 |
 | 2026-11-26 | 将飞书、企业微信及普通微信群列入远期入口，记录试点次序、能力边界和原群派活的验收场景 | 三个渠道的公开接入文档；本轮为规划评估 |
+| 2026-11-28 | 发送 GitHub PR 链接即可按固定 SHA 分析与复核 | 本机两名真实 Codex 核对本项目 PR #1 的提交 `3c10ebe`，并在原讨论串返回结论 |
+| 2026-12-02 | 补齐公开 Issue 链接的只读分析与复核 | 两名真实 Codex 在隔离工作区读取 [Click Issue #19](https://github.com/pallets/click/issues/19) 的同一快照（SHA-256 前缀 `98570e925868`），复核者独立重算指纹，并指出应直接断言标准错误输出。相关连接器 128 项、后端 99 项测试通过。 |

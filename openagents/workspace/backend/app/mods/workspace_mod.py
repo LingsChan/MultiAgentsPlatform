@@ -1387,12 +1387,12 @@ async def _conversation_targets(event, channel, db, workspace, known_agents):
         return []
     if len(actual) == 1 and len(people) <= 1:
         return candidates  # Direct conversation, even if the agent is offline.
-    # A bare PR in a review thread asks its configured executor to start.
+    # A GitHub issue or PR link in a review thread asks its configured executor to start.
     # Keep the usual routing choice when there is no unambiguous review pair.
     from app.config import config
     if (config.THREAD_COLLABORATION_ENABLED and config.AUTOMATIC_REVIEW_HANDOFF_ENABLED
             and channel.orchestration_mode != "workflow"
-            and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/pull/[1-9]\d*/?", content.strip(), re.I)):
+            and re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+/(?:pull|issues)/[1-9]\d*/?", content.strip(), re.I | re.ASCII)):
         from app.services.thread_collaboration import settings
         roles = settings(db, workspace.id, channel.name)
         executors = {role.get("review_after") for reviewer, role in roles.items()

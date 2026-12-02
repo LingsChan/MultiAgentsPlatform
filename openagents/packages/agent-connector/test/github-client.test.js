@@ -29,6 +29,14 @@ describe('GitHubClient', () => {
     await assert.rejects(() => client.probe(), /Missing GitHub token/);
   });
 
+  it('reads a public issue anonymously', async () => {
+    const client = new GitHubClient();
+    client._get = (...args) => args;
+    assert.equal(client._headers().Authorization, undefined);
+    assert.deepEqual(await client.getIssue('team', 'project', '9'), ['/repos/team/project/issues/9']);
+    await assert.rejects(client.getIssue('team', 'project', '../1'), /Invalid issue number/);
+  });
+
   describe('parseRepo', () => {
     it('parses owner/name shorthand', () => {
       assert.deepEqual(GitHubClient.parseRepo('anthropics/claude-code'), {
