@@ -1,10 +1,13 @@
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 from bot import due, enqueue, open_store, process
+
+
+class Interrupted(BaseException):
+    """Stands in for the process ending while a delivery is in flight."""
 
 
 class PilotTest(unittest.IsolatedAsyncioTestCase):
@@ -51,15 +54,16 @@ class PilotTest(unittest.IsolatedAsyncioTestCase):
         failed = self.latest()
         self.assertEqual(failed["delivered"], 0)
         self.assertEqual(failed["attempts"], 1)
-        self.assertIsNone(due(self.db, "bot"))  # 退避未到，worker 不会再次取走
+        self.assertIsNone(due(self.db, "bot", now=failed["retry_at"] - 1))  # 退避未到
         self.db.close()
         self.db = open_store(self.path)
         send = AsyncMock()
-        recovered = due(self.db, "bot", now=time.time() + 10)
+        recovered = due(self.db, "bot", now=failed["retry_at"])
         self.assertIsNotNone(recovered)
         await process(self.db, recovered, send, run)
         row = self.latest()
         self.assertEqual(row["delivered"], 1)
+        send.assert_awaited_once()
         self.assertEqual(send.await_args.args[0], "group")
         self.assertIn(row["head"], send.await_args.args[1])
         self.assertEqual([role for role, *_ in calls], ["analysis", "review"])
@@ -72,22 +76,40 @@ class PilotTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.latest()["question"], "影响哪些调用方？")
 
     async def test_interrupted_delivery_stays_recoverable(self):
-        class Interrupted(BaseException):
-            pass
-
+        send = AsyncMock(side_effect=Interrupted)
         with self.assertRaises(Interrupted):
-            await process(self.db, self.answered(), AsyncMock(side_effect=Interrupted), AsyncMock())
+            await process(self.db, self.answered(), send, AsyncMock())
         row = self.latest()
+        send.assert_awaited_once()
         self.assertEqual(row["delivered"], 0)
         self.assertEqual(row["attempts"], 1)
-        self.assertIsNotNone(due(self.db, "bot", now=time.time() + 10))
+        self.assertIsNotNone(due(self.db, "bot", now=row["retry_at"]))
+
+    async def test_interrupted_last_delivery_stays_recoverable(self):
+        send = AsyncMock(side_effect=Interrupted)
+        with self.assertRaises(Interrupted):
+            await process(self.db, self.answered(attempts=7), send, AsyncMock())
+        row = self.latest()
+        send.assert_awaited_once()
+        self.assertEqual(row["attempts"], 8)
+        self.assertEqual(row["delivered"], 0)  # 旧实现会在发送前写入 -1
+        self.db.close()
+        self.db = open_store(self.path)
+        recovered = due(self.db, "bot", now=row["retry_at"])
+        self.assertIsNotNone(recovered)
+        retry = AsyncMock()
+        await process(self.db, recovered, retry, AsyncMock())
+        retry.assert_awaited_once()
+        self.assertEqual(self.latest()["delivered"], 1)
 
     async def test_last_failed_delivery_stops_retrying(self):
-        await process(self.db, self.answered(attempts=7), AsyncMock(side_effect=OSError), AsyncMock())
+        send = AsyncMock(side_effect=OSError)
+        await process(self.db, self.answered(attempts=7), send, AsyncMock())
         row = self.latest()
+        send.assert_awaited_once()
         self.assertEqual(row["attempts"], 8)
         self.assertEqual(row["delivered"], -1)
-        self.assertIsNone(due(self.db, "bot", now=time.time() + 1000))
+        self.assertIsNone(due(self.db, "bot", now=row["retry_at"]))
 
     async def test_failure_has_no_secrets_and_no_second_agent(self):
         self.receive()
