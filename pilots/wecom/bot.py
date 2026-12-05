@@ -27,6 +27,13 @@ def open_store(path):
     return db
 
 
+def due(db, bot, now=None):
+    # The serving loop and its tests share one selection so retry rules cannot drift apart.
+    return db.execute("""SELECT * FROM tasks WHERE bot=? AND delivered=0 AND retry_at<=?
+                          ORDER BY rowid LIMIT 1""",
+                      (bot, time.time() if now is None else now)).fetchone()
+
+
 def enqueue(db, body, bot, chats, users, repos):
     chat = body.get("chatid")
     sender = (body.get("from") or {}).get("userid")
@@ -95,12 +102,13 @@ async def process(db, row, send, run=agent):
     attempts = row["attempts"] + 1
     delay = min(300, 5 * 2 ** min(attempts - 1, 6))
     exhausted = attempts >= 8
-    db.execute("UPDATE tasks SET attempts=?,retry_at=?,delivered=? WHERE id=?",
-               (attempts, time.time() + delay, -1 if exhausted else 0, key))
+    # Stay recoverable until a send has definitely failed for the last time.
+    db.execute("UPDATE tasks SET attempts=?,retry_at=? WHERE id=?", (attempts, time.time() + delay, key))
     try:
         await send(task["chat"], result_message(task))
     except Exception:
         if exhausted:
+            db.execute("UPDATE tasks SET delivered=-1 WHERE id=?", (key,))
             print(f"任务 {key} 回群达到重试上限，结果已保存在本机。", flush=True)
     else:
         db.execute("UPDATE tasks SET delivered=1 WHERE id=?", (key,))
@@ -176,8 +184,7 @@ async def serve(db):
             await asyncio.Event().wait()
         while True:
             await ready.wait()
-            row = db.execute("""SELECT * FROM tasks WHERE bot=? AND delivered=0 AND retry_at<=?
-                                ORDER BY rowid LIMIT 1""", (bot, time.time())).fetchone()
+            row = due(db, bot)
             if row is None or row["id"] in pinning:
                 await asyncio.sleep(1)
             elif row["chat"] in chats and row["sender"] in users and row["slug"] in repos:
