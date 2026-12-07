@@ -1,13 +1,29 @@
+import io
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
-from bot import due, enqueue, open_store, process
+from bot import due, enqueue, open_store, process, say
 
 
 class Interrupted(BaseException):
     """Stands in for the process ending while a delivery is in flight."""
+
+
+class NarrowConsole:
+    """A console without an encoding attribute that refuses non-ASCII text."""
+
+    def __init__(self):
+        self.written = []
+
+    def write(self, text):
+        if not text.isascii():
+            raise UnicodeEncodeError("charmap", text, 0, 1, "character maps to <undefined>")
+        self.written.append(text)
+
+    def flush(self):
+        pass
 
 
 class PilotTest(unittest.IsolatedAsyncioTestCase):
@@ -40,6 +56,31 @@ class PilotTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.latest())
         self.assertRegex(self.receive(), r"^[0-9a-f]{16}$")
         self.assertIsNone(self.receive())
+
+    def test_status_output_survives_a_legacy_console_encoding(self):
+        message = "任务回群达到重试上限，结果已保存在本机。"
+        legacy = io.BytesIO()
+        console = io.TextIOWrapper(legacy, encoding="cp1252", errors="strict")
+        with patch("sys.stdout", console):
+            say(message)
+        console.flush()
+        escaped = legacy.getvalue().decode("ascii")
+        self.assertTrue(escaped)
+        self.assertTrue(escaped.isascii())
+        self.assertIn(r"\u4efb", escaped)
+
+        native = io.BytesIO()
+        console = io.TextIOWrapper(native, encoding="cp936", errors="strict")
+        with patch("sys.stdout", console):
+            say(message)
+        console.flush()
+        self.assertIn(message, native.getvalue().decode("cp936"))
+
+        narrow = NarrowConsole()
+        with patch("sys.stdout", narrow):
+            say(message)
+        self.assertEqual("".join(narrow.written),
+                         message.encode("ascii", "backslashreplace").decode("ascii") + "\n")
 
     async def test_pinning_restart_delivery_and_followup(self):
         self.receive()

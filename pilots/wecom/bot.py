@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import time
 
 from review import PR_LINK, agent, snapshot
@@ -32,6 +33,15 @@ def due(db, bot, now=None):
     return db.execute("""SELECT * FROM tasks WHERE bot=? AND delivered=0 AND retry_at<=?
                           ORDER BY rowid LIMIT 1""",
                       (bot, time.time() if now is None else now)).fetchone()
+
+
+def say(message):
+    # Windows consoles default to a legacy code page that cannot encode the status text.
+    try:
+        print(message, flush=True)
+    except UnicodeEncodeError:
+        encoding = getattr(sys.stdout, "encoding", None) or "ascii"
+        print(message.encode(encoding, "backslashreplace").decode(encoding, "replace"), flush=True)
 
 
 def enqueue(db, body, bot, chats, users, repos):
@@ -109,7 +119,7 @@ async def process(db, row, send, run=agent):
     except Exception:
         if exhausted:
             db.execute("UPDATE tasks SET delivered=-1 WHERE id=?", (key,))
-            print(f"任务 {key} 回群达到重试上限，结果已保存在本机。", flush=True)
+            say(f"任务 {key} 回群达到重试上限，结果已保存在本机。")
     else:
         db.execute("UPDATE tasks SET delivered=1 WHERE id=?", (key,))
 
@@ -136,11 +146,11 @@ async def serve(db):
     @client.on("authenticated")
     def authenticated(*_):
         ready.set()
-        print("企业微信长连接已认证。", flush=True)
+        say("企业微信长连接已认证。")
 
     @client.on("error")
     def transport_error(error):
-        print(f"企业微信连接异常（{type(error).__name__}）。", flush=True)
+        say(f"企业微信连接异常（{type(error).__name__}）。")
 
     @client.on("disconnected")
     def disconnected(*_):
@@ -151,7 +161,7 @@ async def serve(db):
         body = frame.get("body") or {}
         if discovery:
             if body.get("chattype") == "group":
-                print("群 ID:", body.get("chatid"), "用户 ID:", (body.get("from") or {}).get("userid"), flush=True)
+                say(f"群 ID: {body.get('chatid')} 用户 ID: {(body.get('from') or {}).get('userid')}")
             return
         response = enqueue(db, body, bot, chats, users, repos)
         if response and re.fullmatch("[a-f0-9]{16}", response):
@@ -173,7 +183,7 @@ async def serve(db):
             try:
                 await client.reply_stream(frame, generate_req_id("stream"), response, True)
             except Exception:
-                print("任务回执发送失败，请以最终结果为准。", flush=True)
+                say("任务回执发送失败，请以最终结果为准。")
 
     async def send(chat, text):
         await client.send_message(chat, {"msgtype": "markdown", "markdown": {"content": text}})
