@@ -1,6 +1,6 @@
 # 多用户与多 Agent 协作管理平台 · 产品规划
 
-最近更新于 2026-12-04。两名 Agent 可以在同一讨论串核对 PR 提交或公开 Issue 快照。完成 Issue 复核后，执行 Agent 的所有者可以授权它在本机独立分支实施，随后查看改动。
+最近更新于 2026-12-07。两名 Agent 可以在同一讨论串核对 PR 提交或公开 Issue 快照。完成 Issue 复核后，执行 Agent 的所有者可以授权它在本机独立分支实施，随后查看改动。
 
 ## 产品目标与最终形态
 
@@ -109,7 +109,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 
 **产品验收目标（待实现）**：原讨论串应能展示工作项与分支、最近整合的 `test` SHA、候选 SHA、对应的评审意见、远端构建与测试结果，以及最终合入记录。若另一团队抢先更新了 `test`，任务应回到“待同步”；若执行者提交修订，新版本应回到“待评审”。已有记录保留在原 SHA 上。只有远端 `test` 确认包含已验收的提交，任务才能标记“已集成”。
 
-**接入现状（2026-12-06）**：远端 `test` 指向 `7d36c45`（企业微信试点 [PR #2](https://github.com/LingsChan/MultiAgentsPlatform/pull/2) 已快进合入，合并点即 `7d36c45`，未产生额外的 merge commit），工作分支 `feature/wecom-pr-review` 与 `test` 同指该提交；`main` 与 `feature_Lings` 仍停在 `06f026a`，按项目开发规范本轮改动只合入 `test`，默认分支尚未同步。GitHub Actions 当前列出的工作流数仍为 0，本次合入的远端构建与测试未触发，尚未满足项目开发规范要求的远端验证，需接入工作分支 CI 或指定可回传提交 SHA 与结果的远端构建环境。
+**接入现状（2026-12-07）**：远端 `test` 指向 `94a5df6`（含企业微信试点 [PR #2](https://github.com/LingsChan/MultiAgentsPlatform/pull/2) 的快进合入与提交归属校正），`feature_SDZ` 同指该提交，试点工作分支 `feature/wecom-pr-review` 仍停在 `7d36c45`；`main` 与 `feature_Lings` 仍停在 `06f026a`，此前企业微信试点及提交归属校正已合入 `test`，默认分支尚未同步；本次 CI 配置仍为待远端验证的候选。GitHub Actions 工作流配置由本次候选新增（`.github/workflows/wecom-pilot.yml`，windows-latest + Python 3.12，按 `pilots/wecom/**` 与工作流文件自身的变更触发），推送后的运行结果以对应 SHA 的 Actions 记录为准；工作流安装之前的合入未触发远端验证，该缺口如实保留在下方变更表中。
 
 ## 下一步与待定问题
 
@@ -144,3 +144,4 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 | 2026-12-04 | 纳入工作项分支、按提交评审与远端测试、并发更新后重新验收的协作规范 | 团队分支管理约定，已静态核对远端分支及工作流配置 |
 | 2026-12-04 | 提前实现企业微信内部群试点，支持公开 PR 分析、独立复核和固定版本追问 | 独立单机入口已编写，真实企业租户收发和运行验收待完成 |
 | 2026-12-06 | 企业微信试点 PR #2 已快进合入 `test`，并校正提交归属口径 | 远端 `test` 与工作分支同指 `7d36c45`；`git ls-remote origin test` 与 GitHub API `branches/test` 一致，`origin/test` == `7d36c45`。评审共三轮 Codex Review（`37fd4e1` → `091c688` → `7d36c45`），结论为无阻断、无重要问题。远端构建与测试未触发（仓库 Actions 工作流数为 0），本地单元测试按规范未运行，因此尚未满足项目开发规范要求的远端验证。本次文档更新的提交署名为 `Frank-debug666 <280187464+Frank-debug666@users.noreply.github.com>`，便于在默认分支同步后正确统计贡献 |
+| 2026-12-07 | 将试点 CI 模板安装为仓库工作流，补上规范要求的远端构建与测试回传 | `.github/workflows/wecom-pilot.yml` 由 `pilots/wecom/wecom-pilot.yml.example` 原样安装，在 windows-latest + Python 3.12 上安装 `requirements.txt`、校验 SDK 可导入并执行 `python -m unittest discover -v`；在 `push` 与 `pull_request` 上按 `pilots/wecom/**` 与工作流文件自身变更触发，工作分支 CI 可回传对应提交 SHA 的运行结果；本次候选提交的运行结论以该 SHA 的 Actions 运行记录为准 |
