@@ -109,7 +109,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 
 **产品验收目标（待实现）**：原讨论串应能展示工作项与分支、最近整合的 `test` SHA、候选 SHA、对应的评审意见、远端构建与测试结果，以及最终合入记录。若另一团队抢先更新了 `test`，任务应回到“待同步”；若执行者提交修订，新版本应回到“待评审”。已有记录保留在原 SHA 上。只有远端 `test` 确认包含已验收的提交，任务才能标记“已集成”。
 
-**接入现状（2026-12-07）**：`test` 已包含企业微信试点 [PR #2](https://github.com/LingsChan/MultiAgentsPlatform/pull/2) 的快进合入、提交归属校正，以及 CI 工作流安装与 Windows 中文输出缺陷修复；候选提交 `8f63230` 在工作分支（运行 `47739084967`）与 `test`（运行 `47739250448`）上的两次 Actions 运行均为成功，远端验证缺口已补齐。`feature_SDZ` 与工作分支 `feature/wecom-ci-workflow` 跟随 `test` 的同一位置，试点工作分支 `feature/wecom-pr-review` 仍停在 `7d36c45`；`main` 与 `feature_Lings` 仍停在 `06f026a`，默认分支尚未同步。工作流安装之前的合入未触发远端验证，该缺口如实保留在下方变更表中。
+**接入现状（2026-12-07）**：`test` 已包含企业微信试点 [PR #2](https://github.com/LingsChan/MultiAgentsPlatform/pull/2) 的快进合入、提交归属校正，以及 CI 工作流安装与 Windows 中文输出缺陷修复；候选提交 `8f63230` 在工作分支（运行 `47739084967`）与 `test`（运行 `47739250448`）上的两次 Actions 运行均为成功，远端验证缺口已补齐。截至本次 CI 验收，远端 `test` 与 `feature/wecom-ci-workflow` 同指 `8f63230`；`feature_SDZ` 仍停在 `94a5df6`，待快进同步；试点工作分支 `feature/wecom-pr-review` 仍停在 `7d36c45`；`main` 与 `feature_Lings` 仍停在 `06f026a`，默认分支尚未同步。工作流安装之前的合入未触发远端验证，该缺口如实保留在下方变更表中。
 
 ## 下一步与待定问题
 
