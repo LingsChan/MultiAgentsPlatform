@@ -109,7 +109,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 
 **产品验收目标（待实现）**：原讨论串应能展示工作项与分支、最近整合的 `test` SHA、候选 SHA、对应的评审意见、远端构建与测试结果，以及最终合入记录。若另一团队抢先更新了 `test`，任务应回到“待同步”；若执行者提交修订，新版本应回到“待评审”。已有记录保留在原 SHA 上。只有远端 `test` 确认包含已验收的提交，任务才能标记“已集成”。
 
-**接入现状（2026-12-07）**：`test` 已包含企业微信试点 [PR #2](https://github.com/LingsChan/MultiAgentsPlatform/pull/2) 的快进合入、提交归属校正，以及 CI 工作流安装与 Windows 中文输出缺陷修复；候选提交 `8f63230` 在工作分支（运行 `47739084967`）与 `test`（运行 `47739250448`）上的两次 Actions 运行均为成功，远端验证缺口已补齐。截至本次 CI 验收，远端 `test` 与 `feature/wecom-ci-workflow` 同指 `8f63230`；`feature_SDZ` 仍停在 `94a5df6`，待快进同步；试点工作分支 `feature/wecom-pr-review` 仍停在 `7d36c45`；`main` 与 `feature_Lings` 仍停在 `06f026a`，默认分支尚未同步。工作流安装之前的合入未触发远端验证，该缺口如实保留在下方变更表中。
+**接入现状（2026-12-07）**：`test` 已包含企业微信试点 [PR #2](https://github.com/LingsChan/MultiAgentsPlatform/pull/2) 的快进合入、提交归属校正、CI 工作流安装与 Windows 中文输出缺陷修复；CI 工作流 `.github/workflows/wecom-pilot.yml` 处于 active 状态，最近一次验收的候选提交 `b0a98a7` 的三次 Actions 运行（工作分支 `47739684683`、`test` `47739856360`、`feature_SDZ` `47739859476`）均为成功。`feature_SDZ` 跟随 `test` 的同一位置；试点工作分支 `feature/wecom-pr-review` 仍停在 `7d36c45`；`main` 与 `feature_Lings` 仍停在 `06f026a`，默认分支尚未同步。工作流安装之前的合入未触发远端验证，该缺口如实保留在下方变更表中。
 
 ## 下一步与待定问题
 
@@ -145,3 +145,4 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt --with py
 | 2026-12-04 | 提前实现企业微信内部群试点，支持公开 PR 分析、独立复核和固定版本追问 | 独立单机入口已编写，真实企业租户收发和运行验收待完成 |
 | 2026-12-06 | 企业微信试点 PR #2 已快进合入 `test`，并校正提交归属口径 | 远端 `test` 与工作分支同指 `7d36c45`；`git ls-remote origin test` 与 GitHub API `branches/test` 一致，`origin/test` == `7d36c45`。评审共三轮 Codex Review（`37fd4e1` → `091c688` → `7d36c45`），结论为无阻断、无重要问题。远端构建与测试未触发（仓库 Actions 工作流数为 0），本地单元测试按规范未运行，因此尚未满足项目开发规范要求的远端验证。本次文档更新的提交署名为 `Frank-debug666 <280187464+Frank-debug666@users.noreply.github.com>`，便于在默认分支同步后正确统计贡献 |
 | 2026-12-07 | 将试点 CI 模板安装为仓库工作流，补上规范要求的远端构建与测试回传 | `.github/workflows/wecom-pilot.yml` 由 `pilots/wecom/wecom-pilot.yml.example` 原样安装，在 windows-latest + Python 3.12 上安装 `requirements.txt`、校验 SDK 可导入并执行 `python -m unittest discover -v`；在 `push` 与 `pull_request` 上按 `pilots/wecom/**` 与工作流文件自身变更触发，工作分支 CI 可回传对应提交 SHA 的运行结果。首次运行（`9d7cf83`）暴露出真实缺陷：Windows 控制台默认 cp1252 代码页无法编码状态行里的中文，重试耗尽分支的 `print` 会抛 `UnicodeEncodeError` 并打断 worker 任务；已改为编码安全的输出方式（可编码时原样输出，不可编码时转义降级）并补回归用例。修复后的候选 `8f63230` 在工作分支（运行 `47739084967`）与 `test`（运行 `47739250448`）上的两次 Actions 运行均为成功，已按规范快进合入 `test` |
+| 2026-12-07 | 补齐试点的固定版本覆盖与重启恢复说明 | `pilots/wecom/test_review.py` 新增 `snapshot()` 用例：断言比较接口按 PR 返回的 `base...head` 固定请求，并拒绝无效提交版本、超出试点上限的载荷与非差异响应；`pilots/wecom/README.md` 补上"进程重启后继续未完成步骤"的适用条件（已保存固定版本且仍可重试才会续跑，固定版本前中断直接判失败，投递耗尽不自动恢复）。本次改动的运行结论以候选 SHA 的 Actions 记录为准 |
