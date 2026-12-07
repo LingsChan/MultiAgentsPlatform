@@ -25,4 +25,4 @@ $env:WECOM_PUBLIC_REPOS = 'LingsChan/MultiAgentsPlatform'
 - 乙在同群点名机器人后发送 `追问 任务编号 哪些调用方受影响？`，应基于原任务的差异回答。再次发送 PR 链接则重新解析当前 PR 版本。
 - 评审使用固定 base/head 的 GitHub 差异文本，匿名 API 的限流、没有可读差异或差异超过 96,000 字节会导致任务失败。两位 Agent 只读分析，不运行仓库代码。
 - 本机 SQLite 保存消息 ID、来源群、发起人、任务版本、差异与结果。默认数据目录是用户主目录下的 `.multiagents-wecom`，可用 `WECOM_STATE_DIR` 覆盖。每份状态同一时刻只启动一个实例。重复回调不重复排队。进程重启后继续未完成步骤；若发送成功后、落盘确认前中断，同一任务编号的结果可能再次出现。
-- 已提供远端 CI 模板 [wecom-pilot.yml.example](wecom-pilot.yml.example)。拥有工作流权限的维护者可将它放到仓库根目录的 `.github/workflows/wecom-pilot.yml`；推送后确认 Actions 完成。也可在指定验证机的本目录执行 `python -m unittest discover -v`。用例通过替身验证去重、版本固定、双角色、回群重试和同群追问。真实租户的权限、长任务回传与 Codex 登录需在指定试点环境验收。
+- 远端 CI 已安装为 [../../.github/workflows/wecom-pilot.yml](../../.github/workflows/wecom-pilot.yml)（由本目录的 [wecom-pilot.yml.example](wecom-pilot.yml.example) 原样复制）：在 windows-latest 与 Python 3.12 上安装 `requirements.txt`、校验 SDK 可导入并执行 `python -m unittest discover -v`。`push` 与 `pull_request` 上按 `pilots/wecom/**` 与工作流文件自身的变更触发，因此每次改动本目录都会得到对应提交 SHA 的运行结果。也可在指定验证机的本目录执行 `python -m unittest discover -v`。用例通过替身验证去重、版本固定、双角色、回群重试、同群追问，以及状态输出在旧代码页控制台上的降级。真实租户的权限、长任务回传与 Codex 登录需在指定试点环境验收。
